@@ -178,7 +178,10 @@ class ManagementService {
         this.password = password;
         this.caCertificatePems = caCertificatePems;
         this.insecure = insecure;
-        this.baseUrl = "https://" + this.host + ":" + this.port + "/remote";
+        final String urlHost = (this.host != null && this.host.contains(":") && !this.host.startsWith("["))
+                ? "[" + this.host + "]"
+                : this.host;
+        this.baseUrl = "https://" + urlHost + ":" + this.port + "/remote";
 
         // Create the http client
         this.httpClient = createTlsHttpClient();
@@ -317,7 +320,7 @@ class ManagementService {
 
         final Collection<? extends Certificate> chain =
                 certFactory.generateCertificates(
-                        new ByteArrayInputStream(caChainPems.getBytes()));
+                        new ByteArrayInputStream(caChainPems.getBytes(StandardCharsets.UTF_8)));
 
         int certNumber = 0;
         for (Certificate caCert : chain) {
