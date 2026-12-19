@@ -439,7 +439,7 @@ class ServiceRegistrationHandler {
         /** The thread notification object */
         private final Object registrationThreadNotify = new Object();
         /** Whether the thread is running */
-        private boolean running = true;
+        private volatile boolean running = true;
         /** Track the notify count */
         private long notifyCount = 0;
 
