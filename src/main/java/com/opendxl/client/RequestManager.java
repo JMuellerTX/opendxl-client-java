@@ -220,18 +220,19 @@ class RequestManager implements ResponseCallback {
 
         this.syncWaitMessageLock.lock();
         try {
-            // Keep track of time when we submitted the request.
-            long waitStartMillis = System.currentTimeMillis();
+            // Use monotonic clock so wall-clock adjustments cannot distort request timeouts.
+            final long waitStartNanos = System.nanoTime();
+            final long waitNanos = TimeUnit.MILLISECONDS.toNanos(waitMillis);
 
             while ((response = this.syncWaitMessageResponses.remove(messageId)) == null) {
                 // We run into this loop every time we receive a response and it wasn't the one we were expecting.
                 // Now calculate the remaining time to wait.
-                long remainingWaitMillis = waitMillis - (System.currentTimeMillis() - waitStartMillis);
+                final long remainingWaitNanos = waitNanos - (System.nanoTime() - waitStartNanos);
 
                 // If the remaining time to wait has expired or the condition doesn't trigger
                 // within the remaining time to wait, throw a wait timeout exception.
-                if (remainingWaitMillis <= 0
-                    || !this.syncWaitMessageCondition.await(remainingWaitMillis, TimeUnit.MILLISECONDS)) {
+                if (remainingWaitNanos <= 0
+                    || !this.syncWaitMessageCondition.await(remainingWaitNanos, TimeUnit.NANOSECONDS)) {
                     throw new WaitTimeoutException(
                         "Timeout waiting for response to message: " + messageId);
                 }
@@ -312,9 +313,9 @@ class RequestManager implements ResponseCallback {
         private ResponseCallback callback;
 
         /**
-         * When the callback expires
+         * When the callback expires (monotonic clock, nanoseconds)
          */
-        private long expiration;
+        private long expirationNanos;
 
         /**
          * Constructs the wrapper
@@ -324,7 +325,7 @@ class RequestManager implements ResponseCallback {
          */
         AsyncResponseCallbackHolder(final ResponseCallback callback, final long waitTime) {
             this.callback = callback;
-            this.expiration = System.currentTimeMillis() + waitTime;
+            this.expirationNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(waitTime);
         }
 
         /**
@@ -342,7 +343,7 @@ class RequestManager implements ResponseCallback {
          * @return Whether the callback has timed out
          */
         boolean isExpired() {
-            return System.currentTimeMillis() >= this.expiration;
+            return (System.nanoTime() - this.expirationNanos) >= 0;
         }
     }
 

@@ -47,7 +47,7 @@ class ServiceManager implements RequestCallback, AutoCloseable {
     /**
      * cloned {@link Map} of services
      */
-    private Map<String, ServiceRegistrationHandler> clonedServices = Collections.EMPTY_MAP;
+    private volatile Map<String, ServiceRegistrationHandler> clonedServices = Collections.EMPTY_MAP;
 
     /**
      * The client that the service manager is associated with
