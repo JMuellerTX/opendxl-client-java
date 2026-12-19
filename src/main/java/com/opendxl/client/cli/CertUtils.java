@@ -11,12 +11,15 @@ import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
 import org.bouncycastle.util.io.pem.PemObject;
 
 import java.io.ByteArrayInputStream;
-import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.StringWriter;
+import java.io.Writer;
 import java.lang.invoke.MethodHandles;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.util.Collection;
@@ -65,13 +68,32 @@ class CertUtils {
      */
     static void writePemFile(String fileName, PemObject pemObject)
             throws IOException {
-        File file = new File(fileName.substring(0, fileName.lastIndexOf(File.separator)));
-        if (!file.exists()) {
-            file.mkdirs();
+        Path path = Paths.get(fileName);
+        Path parent = path.getParent();
+        if (parent != null && !Files.exists(parent)) {
+            Files.createDirectories(parent);
         }
 
-        try (JcaPEMWriter pemWriter = new JcaPEMWriter(new FileWriter(fileName))) {
+        try (Writer writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8);
+             JcaPEMWriter pemWriter = new JcaPEMWriter(writer)) {
             pemWriter.writeObject(pemObject);
+        }
+
+        if (PRIVATE_KEY_OBJECT_TYPE_STRING.equals(pemObject.getType())) {
+            restrictPrivateKeyPermissions(path);
+        }
+    }
+
+    /**
+     * Restricts a private key file to owner read/write only on POSIX filesystems.
+     *
+     * @param path Path to the private key file
+     */
+    private static void restrictPrivateKeyPermissions(final Path path) {
+        try {
+            Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------"));
+        } catch (final UnsupportedOperationException | IOException ex) {
+            logger.debug("Unable to restrict POSIX permissions on " + path + ": " + ex.getMessage());
         }
     }
 
@@ -98,7 +120,12 @@ class CertUtils {
             }
         }
 
-        try (FileWriter fileWriter = new FileWriter(fileName)) {
+        Path path = Paths.get(fileName);
+        Path parent = path.getParent();
+        if (parent != null && !Files.exists(parent)) {
+            Files.createDirectories(parent);
+        }
+        try (Writer fileWriter = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
             fileWriter.write(sb.toString());
         }
     }
